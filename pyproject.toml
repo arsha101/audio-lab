@@ -1,0 +1,16 @@
+[project]
+name = "audiolab"
+version = "0.1.0"
+description = "AI sound effects, stem splitting and voice/music separation for video editors"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

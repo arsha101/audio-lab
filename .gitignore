@@ -1,0 +1,20 @@
+# secrets
+.env
+engine.json
+.engine/
+# generated audio, models, logs
+local_library/
+outputs/
+models/
+logs/
+*.wav
+*.flac
+*.mp3
+*.safetensors
+*.ckpt
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/

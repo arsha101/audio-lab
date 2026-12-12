@@ -1,0 +1,7 @@
+# Core app (Phase 0). AI packages are in requirements-ai.txt.
+gradio>=5,<7
+numpy
+soundfile
+scipy
+pyloudnorm
+python-dotenv
