@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 ### Added
+- Phase 2: Colab engine (`colab/AudioLab_Engine.ipynb`) running Stable Audio Open 1.0
+  on Colab's GPU behind a Gradio share link; per-session secret, `engine.json` heartbeat on
+  Google Drive; laptop picks Colab first and falls back automatically (not running, stale,
+  no GPU, unhealthy, error or timeout) and says why in the badge. Settings: Auto / Colab only /
+  Laptop only (saved in `user_settings.json`, git-ignored).
 - Phase 1: AI SFX generator on the laptop GPU (Stable Audio Open Small via
   stable-audio-tools), CLAP judge that ranks tries by prompt match and flags noise,
   Premiere-ready export (48 kHz / 24-bit WAV + JSON sidecar), blue SFX tab with

@@ -120,12 +120,15 @@ class SfxGenerator:
         engine: str = "laptop",
         renderer: Renderer | None = None,
         scorer: Scorer | None = None,
+        judge_device: str = "cpu",  # laptop: keep the GPU for generation; Colab: "cuda"
     ):
         self.spec = SFX_MODELS[model_key]
         self.device = device
         self.engine = engine
         self.render = renderer or stable_audio_renderer(self.spec, device)
-        self.score = scorer or (lambda prompt, clips: judge.clap_scores(prompt, clips, "cpu"))
+        self.score = scorer or (
+            lambda prompt, clips: judge.clap_scores(prompt, clips, judge_device)
+        )
 
     def generate(self, req: SfxRequest, progress: Progress | None = None) -> list[SfxResult]:
         report = progress or (lambda f, m: None)

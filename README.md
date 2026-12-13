@@ -1,8 +1,10 @@
 # 🎧 Audio Lab
 
+[![Open the engine in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arsha101/audio-lab/blob/main/colab/AudioLab_Engine.ipynb) [![CI](https://github.com/arsha101/audio-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/arsha101/audio-lab/actions/workflows/ci.yml)
+
 AI sound effects, stem splitting and voice/music separation in one local browser app for video editors. Output is Premiere-ready (WAV, 48 kHz, 24-bit).
 
-> **Status: Phase 1**: the AI SFX generator runs on your own NVIDIA GPU. Colab engine next. See the [roadmap](#roadmap).
+> **Status: Phase 2**: AI sound effects on Colab's free GPU first, with automatic fallback to your laptop's NVIDIA GPU. See the [roadmap](#roadmap).
 
 ## Features (planned)
 - **SFX Generator**: describe a sound, and an AI model (Stable Audio Open) makes variations.
@@ -23,6 +25,23 @@ Windows 10/11, an NVIDIA GPU (recommended), conda (Miniconda), and optionally Go
 3. Open **Audio Lab** from the Desktop or Start menu shortcut. The first generation
    downloads the models (~3.3 GB, once).
 
+## Colab first, laptop as backup
+1. Open the [Audio Lab Engine notebook](https://colab.research.google.com/github/arsha101/audio-lab/blob/main/colab/AudioLab_Engine.ipynb) (badge above) in your browser, signed in to
+   the **same Google account as Google Drive for desktop**.
+2. First time: add your Hugging Face token in Colab's 🔑 **Secrets** panel as `HF_TOKEN`
+   and accept the [Stable Audio Open 1.0 license](https://huggingface.co/stabilityai/stable-audio-open-1.0).
+3. **Runtime → Run all.** After a few minutes the badge in Audio Lab turns **☁️ Colab (T4)**.
+
+How it decides: the notebook writes `AudioLab/.engine/engine.json` (address, a random
+per-session secret, heartbeat every 60 s) to your Drive. The laptop app reads it before each
+job. If the file is missing, more than 3 minutes old, says "no GPU", or the health check fails,
+the job runs on your laptop. A Colab job that errors or passes its timeout (~120 s for a
+Balanced SFX) is redone on the laptop, and the app says why. Settings has **Auto**
+(default), **Colab only** and **Laptop only**.
+
+Security: the share link is public, but the engine rejects every request without the
+session secret, which only exists in your own Drive. Engine files are never committed.
+
 ## How the SFX generator stays accurate
 Each prompt is rendered several times (Fast 4, Balanced 8, Best 12). An AI judge
 ([CLAP](https://huggingface.co/laion/larger_clap_general)) listens to every try, scores how
@@ -37,7 +56,7 @@ Details: [docs/setup.md](docs/setup.md).
 |---|---|
 | 0 | App shell, setup, launchers ✅ |
 | 1 | SFX on the laptop GPU + AI match ranking ✅ |
-| 2 | Colab engine with auto fallback |
+| 2 | Colab engine with auto fallback ✅ |
 | 3 | Library, editing, presets |
 | 4 | Stem Splitter |
 | 5 | Voice & Music Separator |

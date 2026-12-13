@@ -20,3 +20,17 @@ Run `setup.bat` again. It installs the CUDA build of PyTorch.
 
 ## Settings shows "AUDIOLAB_DRIVE_PATH holds a web link"
 That line in `.env` must be a folder such as `G:\My Drive`, not a link. Fix it and restart.
+
+## The badge says "Colab not running" while the notebook is open
+- Is Google Drive for desktop running, and is `AUDIOLAB_DRIVE_PATH` in `.env` set to your
+  "My Drive" folder (e.g. `G:\My Drive`)? The laptop finds Colab through that folder.
+- Are Colab and Google Drive for desktop signed in to the **same** Google account?
+- Drive can take up to a minute to sync the status file; the badge refreshes every 30 s.
+
+## Colab says "NO GPU"
+Runtime → Change runtime type → **T4 GPU** → Save → Run all. If Colab has no GPUs free,
+the laptop keeps working; try Colab again later.
+
+## Colab stops after a while
+Free Colab ends idle sessions (~90 min) and long sessions (a few hours). The laptop takes
+over automatically; run the notebook again when you want Colab back.
