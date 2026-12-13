@@ -2,7 +2,7 @@
 
 AI sound effects, stem splitting and voice/music separation in one local browser app for video editors. Output is Premiere-ready (WAV, 48 kHz, 24-bit).
 
-> **Status: Phase 0** (app shell). The SFX generator arrives in Phase 1. See the [roadmap](#roadmap).
+> **Status: Phase 1**: the AI SFX generator runs on your own NVIDIA GPU. Colab engine next. See the [roadmap](#roadmap).
 
 ## Features (planned)
 - **SFX Generator**: describe a sound, and an AI model (Stable Audio Open) makes variations.
@@ -16,8 +16,19 @@ AI sound effects, stem splitting and voice/music separation in one local browser
 Windows 10/11, an NVIDIA GPU (recommended), conda (Miniconda), and optionally Google Drive for desktop.
 
 ## Quick start
-1. Double-click `setup.bat` (one time).
-2. Open **Audio Lab** from the Desktop or Start menu shortcut.
+1. Double-click `setup.bat` (one time). It installs GPU PyTorch and the AI packages (~3 GB).
+2. Get a free [Hugging Face read token](https://huggingface.co/settings/tokens), accept the
+   [Stable Audio Open Small license](https://huggingface.co/stabilityai/stable-audio-open-small),
+   and put the token in `.env` as `HF_TOKEN=...`.
+3. Open **Audio Lab** from the Desktop or Start menu shortcut. The first generation
+   downloads the models (~3.3 GB, once).
+
+## How the SFX generator stays accurate
+Each prompt is rendered several times (Fast 4, Balanced 8, Best 12). An AI judge
+([CLAP](https://huggingface.co/laion/larger_clap_general)) listens to every try, scores how
+well it matches your words, and keeps the best 4. Tries that sound like noise or silence
+are flagged and pushed down. Output: WAV, 48 kHz, 24-bit, peak −1 dBFS, with a JSON
+sidecar (prompt, seed, model, match score).
 
 Details: [docs/setup.md](docs/setup.md).
 
@@ -25,7 +36,7 @@ Details: [docs/setup.md](docs/setup.md).
 | Phase | What |
 |---|---|
 | 0 | App shell, setup, launchers ✅ |
-| 1 | SFX on the laptop GPU + AI match ranking |
+| 1 | SFX on the laptop GPU + AI match ranking ✅ |
 | 2 | Colab engine with auto fallback |
 | 3 | Library, editing, presets |
 | 4 | Stem Splitter |
@@ -34,7 +45,16 @@ Details: [docs/setup.md](docs/setup.md).
 | 7 | Polish, v1.0.0 |
 
 ## Model credits and licenses
-Listed here as each model is added. Generated audio is covered by each model's own license.
+| Model | Used for | License |
+|---|---|---|
+| [Stable Audio Open Small](https://huggingface.co/stabilityai/stable-audio-open-small) (Stability AI) | generating sounds on the laptop | Stability AI Community License: free for individuals and organisations under US$1M annual revenue |
+| [Stable Audio Open 1.0](https://huggingface.co/stabilityai/stable-audio-open-1.0) (Stability AI) | generating sounds on Colab (Phase 2) | Stability AI Community License |
+| [T5-base](https://huggingface.co/google-t5/t5-base) (Google) | reading the prompt (inside Stable Audio) | Apache 2.0 |
+| [CLAP larger_clap_general](https://huggingface.co/laion/larger_clap_general) (LAION) | judging prompt match | Apache 2.0 |
+
+Code uses [stable-audio-tools](https://github.com/Stability-AI/stable-audio-tools) (MIT).
+Generated audio is covered by each model's own license. Read it before commercial use.
+Model weights and generated audio are never committed to this repo.
 
 ## License
 Code: [MIT](LICENSE).
