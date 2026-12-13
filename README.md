@@ -51,6 +51,13 @@ sidecar (prompt, seed, model, match score).
 
 Details: [docs/setup.md](docs/setup.md).
 
+### Why not Stable Audio 3? (tested Dec 2026)
+Stable Audio 3 Small SFX (May 2026) was tested blind against the current model: same 5 prompts
+(whoosh, impact, pop, riser, glitch), 8 tries each, same CLAP judge. The current model won on
+CLAP score (avg 0.43 vs 0.26; SA3 failed on short whooshes and pops, only better on risers),
+used half the GPU memory (1.7 vs 3.2 GB), and won the blind listening test too. Re-test when
+new models appear before switching.
+
 ## Roadmap
 | Phase | What |
 |---|---|
