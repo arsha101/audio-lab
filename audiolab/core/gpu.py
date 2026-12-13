@@ -75,3 +75,68 @@ def pick_sfx_model(vram_gb: float) -> str:
     return (
         "stable-audio-open-1.0" if vram_gb >= FULL_MODEL_MIN_VRAM_GB else "stable-audio-open-small"
     )
+
+
+# Audio Lab's laptop model needs about this much free GPU memory to run at full speed
+# (measured on an RTX 3050 4 GB: ~1.0 GB weights + ~0.5 GB while generating).
+NEEDED_FREE_GB_FIRST_LOAD = 1.7
+NEEDED_FREE_GB_LOADED = 0.6
+
+
+def free_vram_gb() -> float | None:
+    """Free GPU memory in GB as the driver reports it, or None without CUDA."""
+    try:
+        import torch
+
+        if not torch.cuda.is_available():
+            return None
+        free, _total = torch.cuda.mem_get_info()
+        return free / 1024**3
+    except Exception:
+        return None
+
+
+def low_vram_warning(free_gb: float | None, model_loaded: bool) -> str | None:
+    """Plain-English warning when other programs leave too little GPU memory."""
+    if free_gb is None:
+        return None
+    needed = NEEDED_FREE_GB_LOADED if model_loaded else NEEDED_FREE_GB_FIRST_LOAD
+    if free_gb >= needed:
+        return None
+    return (
+        f"⚠️ Only {free_gb:.1f} GB of GPU memory is free; other programs are using the rest. "
+        "Generation may be very slow. Close GPU-heavy apps (other AI tools, games, "
+        "browser tabs with video) and try again."
+    )
+
+
+BUSY_PERCENT = 80
+
+
+def gpu_busy_percent() -> int | None:
+    """Current GPU utilization from nvidia-smi (None if unavailable)."""
+    exe = shutil.which("nvidia-smi")
+    if not exe:
+        return None
+    try:
+        out = subprocess.run(
+            [exe, "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
+        ).stdout
+        return int(out.strip().splitlines()[0])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None
+
+
+def busy_gpu_warning(busy_percent: int | None) -> str | None:
+    """Warn when something else is already working the GPU hard before we start."""
+    if busy_percent is None or busy_percent < BUSY_PERCENT:
+        return None
+    return (
+        f"⚠️ Your GPU is already {busy_percent}% busy with another program (another AI "
+        "tool, a render, or a game). Sounds can take minutes instead of seconds until it "
+        "finishes or you close it."
+    )
