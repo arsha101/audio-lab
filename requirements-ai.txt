@@ -1,0 +1,14 @@
+# AI packages (install AFTER the CUDA build of PyTorch; setup.bat does this).
+#   pip install -r requirements-ai.txt -c constraints.txt
+#   pip install --no-deps stable-audio-tools==0.0.19
+# stable-audio-tools is installed without its own pins: they pull in ~100
+# training-only packages and an old numpy that breaks the rest of the app.
+transformers
+huggingface_hub
+safetensors
+sentencepiece
+einops
+einops-exts
+alias-free-torch
+k-diffusion
+numpy>=2,<3

@@ -1,18 +1,21 @@
-"""Audio Lab browser app (Gradio). Phase 0: tabs, engine badge, settings."""
+"""Audio Lab browser app (Gradio)."""
 
 from __future__ import annotations
 
 import argparse
 import inspect
 import json
+import logging
+import logging.handlers
 import socket
 import urllib.request
 import webbrowser
 
 from audiolab import __version__
-from audiolab.config import get_settings, load_env
+from audiolab.config import get_settings, load_env, repo_root
 from audiolab.core.gpu import detect_gpu, pick_sfx_model
 from audiolab.engine.local import local_badge
+from audiolab.ui.tabs.sfx import build_sfx_tab
 
 TITLE = "Audio Lab"
 DEFAULT_PORT = 7870  # stemsplit uses 7860, so both can run side by side
@@ -27,6 +30,11 @@ CSS = """
 .al-soon {border-left: 4px solid #2563eb; background: #eff6ff; color: #1e3a8a;
   padding: 10px 14px; border-radius: 8px; text-align: left;}
 .al-soon * {color: #1e3a8a !important;}
+.al-card {border: 1px solid #93c5fd; border-radius: 12px; padding: 8px;}
+.al-card-head {font-size: 0.95rem;}
+.al-pill {display: inline-block; border: 1px solid; border-radius: 999px;
+  padding: 1px 9px; font-weight: 600; font-size: 0.85rem;}
+.al-seed {opacity: 0.6; font-size: 0.8rem;}
 """
 
 
@@ -62,12 +70,7 @@ def build_app():
 
         with gr.Tabs():
             with gr.Tab("SFX"):
-                gr.HTML(
-                    _soon(
-                        "<b>Coming in Phase 1.</b> Describe a sound and the AI makes 4 "
-                        "variations, ranked by how well they match your words."
-                    )
-                )
+                build_sfx_tab(gr, settings, gpu)
             with gr.Tab("Stems"):
                 gr.HTML(_soon("<b>Coming in Phase 4.</b> Song → vocals / drums / bass / other."))
             with gr.Tab("Separate"):
@@ -94,6 +97,19 @@ def build_app():
 
     app.audiolab_theme = theme
     return app
+
+
+def setup_logging() -> None:
+    """Full details go to logs/audiolab.log; the UI only shows friendly messages."""
+    folder = repo_root() / "logs"
+    folder.mkdir(exist_ok=True)
+    handler = logging.handlers.RotatingFileHandler(
+        folder / "audiolab.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8"
+    )
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    root.addHandler(handler)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -145,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
         port = free_port(args.host)
         print(f"Port {args.port} is busy; using {port} instead.")
 
+    setup_logging()
     app = build_app()
     print(
         f"Audio Lab is running at {url_for(args.host, port)}\n"

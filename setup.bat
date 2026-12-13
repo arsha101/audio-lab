@@ -25,6 +25,12 @@ echo Installing Audio Lab packages ...
 "%AUDIOLAB_ENV%\python.exe" -m pip install --upgrade pip || goto :fail
 "%AUDIOLAB_ENV%\python.exe" -m pip install -r requirements.txt || goto :fail
 
+echo Installing GPU PyTorch (about 2.5 GB, CUDA 13.0) ...
+"%AUDIOLAB_ENV%\python.exe" -m pip install torch==2.11.0 torchaudio==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu130 --resume-retries 20 || goto :fail
+echo Installing AI packages ...
+"%AUDIOLAB_ENV%\python.exe" -m pip install -r requirements-ai.txt -c constraints.txt || goto :fail
+"%AUDIOLAB_ENV%\python.exe" -m pip install --no-deps stable-audio-tools==0.0.19 || goto :fail
+
 if not exist ".env" copy ".env.example" ".env" >nul
 powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\make_shortcuts.ps1"
 
