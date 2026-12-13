@@ -39,11 +39,12 @@ def parse_nvidia_smi(text: str) -> list[tuple[str, float]]:
 def _from_torch() -> GpuInfo | None:
     try:
         import torch
-    except ImportError:
+
+        if not torch.cuda.is_available():
+            return None
+        props = torch.cuda.get_device_properties(0)
+    except Exception:  # not installed, half-installed, or a broken CUDA setup
         return None
-    if not torch.cuda.is_available():
-        return None
-    props = torch.cuda.get_device_properties(0)
     return GpuInfo(props.name, props.total_memory / 1024**3, True)
 
 
