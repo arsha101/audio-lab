@@ -12,12 +12,20 @@ import urllib.request
 import webbrowser
 
 from audiolab import __version__
-from audiolab.config import get_settings, load_env, repo_root
+from audiolab.config import engine_mode, get_settings, load_env, repo_root, save_user_setting
 from audiolab.core.gpu import detect_gpu, pick_sfx_model
-from audiolab.engine.local import local_badge
+from audiolab.engine.dispatch import SfxDispatcher
+from audiolab.engine.local import get_local_generator, local_badge
+from audiolab.engine.selector import Choice
 from audiolab.ui.tabs.sfx import build_sfx_tab
 
 TITLE = "Audio Lab"
+COLAB_NOTEBOOK = "https://colab.research.google.com/github/arsha101/audio-lab/blob/main/colab/AudioLab_Engine.ipynb"
+ENGINE_MODES = [
+    ("Auto: Colab first, laptop as backup (recommended)", "auto"),
+    ("Colab only", "colab"),
+    ("Laptop only", "laptop"),
+]
 DEFAULT_PORT = 7870  # stemsplit uses 7860, so both can run side by side
 
 CSS = """
@@ -49,12 +57,21 @@ def _soon(text: str) -> str:
     return f"<div class='al-soon'>{text}</div>"
 
 
+def engine_badge_html(choice: Choice, gpu) -> str:
+    if choice.engine == "colab":
+        text = choice.badge
+    else:
+        text = local_badge(gpu) + (f" · {choice.reason}" if choice.reason else "")
+    return f"<span class='al-badge'>{text}</span>"
+
+
 def build_app():
     import gradio as gr
 
     load_env()
     settings = get_settings()
     gpu = detect_gpu()
+    dispatcher = SfxDispatcher(settings, local=lambda: get_local_generator(gpu), mode=engine_mode)
     theme = gr.themes.Soft(primary_hue="blue", secondary_hue="sky", neutral_hue="slate")
 
     blocks_options = {"title": TITLE}
@@ -66,11 +83,17 @@ def build_app():
             f"<div id='al-header'><h1>🎧 {TITLE}</h1>"
             "<p>AI sound effects · stem splitter · voice &amp; music separator</p></div>"
         )
-        gr.HTML(f"<span class='al-badge'>{local_badge(gpu)}</span>")
+
+        def badge_for(choice: Choice) -> str:
+            return engine_badge_html(choice, gpu)
+
+        badge = gr.HTML(badge_for(dispatcher.peek()))
+        # Re-read Colab's status file every 30 s so the badge follows it starting/stopping.
+        gr.Timer(30).tick(lambda: badge_for(dispatcher.peek()), None, badge)
 
         with gr.Tabs():
             with gr.Tab("SFX"):
-                build_sfx_tab(gr, settings, gpu)
+                build_sfx_tab(gr, settings, gpu, dispatcher, badge, badge_for)
             with gr.Tab("Stems"):
                 gr.HTML(_soon("<b>Coming in Phase 4.</b> Song → vocals / drums / bass / other."))
             with gr.Tab("Separate"):
@@ -86,6 +109,22 @@ def build_app():
                 suggested = settings.suggested_drive or "not found (is Google Drive running?)"
                 if settings.drive_problem:
                     gr.HTML(_soon(f"⚠️ {settings.drive_problem}"))
+                gr.Markdown("### Where sounds are made")
+                mode = gr.Radio(ENGINE_MODES, value=engine_mode(), label="Engine")
+                mode_note = gr.Markdown()
+
+                def set_mode(value: str):
+                    save_user_setting("engine_mode", value)
+                    return "Saved.", badge_for(dispatcher.peek())
+
+                mode.change(set_mode, mode, [mode_note, badge])
+                gr.Markdown(
+                    f"**Colab engine:** open [the Audio Lab notebook]({COLAB_NOTEBOOK}) in your "
+                    "browser (signed in to the same Google account as Google Drive for desktop) "
+                    "and click **Runtime → Run all**. The badge at the top turns ☁️ within a "
+                    "minute. Colab needs the library on Google Drive (`AUDIOLAB_DRIVE_PATH`)."
+                )
+                gr.Markdown("### Details")
                 gr.Markdown(
                     f"| | |\n|---|---|\n"
                     f"| Library | `{settings.library_root}` — {drive} |\n"

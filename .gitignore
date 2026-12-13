@@ -1,6 +1,7 @@
 # secrets
 .env
 engine.json
+user_settings.json
 .engine/
 # generated audio, models, logs
 local_library/

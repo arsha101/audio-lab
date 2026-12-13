@@ -7,6 +7,7 @@ Drive before the owner has confirmed it.
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -98,3 +99,25 @@ def get_settings(
 def ensure_library(settings: Settings) -> None:
     for folder in (settings.sfx_dir, settings.stems_dir, settings.separated_dir):
         folder.mkdir(parents=True, exist_ok=True)
+
+
+USER_SETTINGS_FILE = "user_settings.json"  # git-ignored; per-machine choices
+
+
+def load_user_settings(path: Path | None = None) -> dict:
+    try:
+        return json.loads((path or repo_root() / USER_SETTINGS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_user_setting(key: str, value, path: Path | None = None) -> None:
+    path = path or repo_root() / USER_SETTINGS_FILE
+    data = load_user_settings(path)
+    data[key] = value
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def engine_mode() -> str:
+    mode = load_user_settings().get("engine_mode", "auto")
+    return mode if mode in ("auto", "colab", "laptop") else "auto"

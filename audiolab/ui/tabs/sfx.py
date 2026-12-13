@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import os
-import threading
 
 from audiolab.config import Settings, ensure_library
 from audiolab.core.gpu import (
@@ -17,7 +16,10 @@ from audiolab.core.gpu import (
 )
 from audiolab.core.models import SFX_MODELS, ModelAccessError, is_sfx_loaded
 from audiolab.core.postfx import TARGET_SR
-from audiolab.core.sfx import SfxGenerator, SfxRequest
+from audiolab.core.sfx import SfxRequest
+from audiolab.engine.dispatch import SfxDispatcher
+from audiolab.engine.local import get_local_generator
+from audiolab.engine.selector import ColabUnavailable
 from audiolab.library.store import CATEGORIES, guess_category, save_sound
 
 log = logging.getLogger(__name__)
@@ -42,18 +44,6 @@ _LABEL_COLORS = {
     "sounds like noise": ("#b91c1c", "#fee2e2"),
 }
 
-_gen_lock = threading.Lock()
-_generator: SfxGenerator | None = None
-
-
-def _get_generator(gpu: GpuInfo) -> SfxGenerator:
-    global _generator
-    with _gen_lock:
-        if _generator is None:
-            device = "cuda" if gpu.torch_cuda else "cpu"
-            _generator = SfxGenerator(pick_sfx_model(gpu.vram_gb), device)
-        return _generator
-
 
 def verdict_html(rank: int, result) -> str:
     v = result.verdict
@@ -65,13 +55,17 @@ def verdict_html(rank: int, result) -> str:
     )
 
 
-def build_sfx_tab(gr, settings: Settings, gpu: GpuInfo) -> None:
+def build_sfx_tab(
+    gr, settings: Settings, gpu: GpuInfo, dispatcher: SfxDispatcher, badge, badge_html
+):
     spec = SFX_MODELS[pick_sfx_model(gpu.vram_gb)]
-    where = "your GPU" if gpu.torch_cuda else "the CPU (slow — GPU PyTorch not found)"
+    laptop_where = "your GPU" if gpu.torch_cuda else "the CPU (slow, GPU PyTorch not found)"
 
     gr.Markdown(
-        f"Describe a sound. **{spec.label}** makes it on {where}, then an AI judge (CLAP) "
-        "listens to every try and keeps the ones that best match your words."
+        "Describe a sound. **Colab** (Stable Audio Open 1.0, up to 30 s) makes it when the "
+        f"notebook is running; otherwise **{spec.label}** makes it on {laptop_where} "
+        f"(up to {spec.max_seconds:.0f} s). An AI judge (CLAP) listens to every try and keeps "
+        "the ones that best match your words."
     )
     with gr.Row():
         prompt = gr.Textbox(
@@ -83,13 +77,13 @@ def build_sfx_tab(gr, settings: Settings, gpu: GpuInfo) -> None:
         generate = gr.Button("✨ Generate", variant="primary", scale=1, size="lg")
     gr.Examples(EXAMPLES, inputs=prompt, label="Try one")
     with gr.Row():
-        seconds = gr.Slider(0.5, spec.max_seconds, value=2.0, step=0.5, label="Length (seconds)")
+        seconds = gr.Slider(0.5, 30, value=2.0, step=0.5, label="Length (seconds)")
         accuracy = gr.Radio(ACCURACY_CHOICES, value="balanced", label="Accuracy")
     with gr.Accordion("More options", open=False):
         negative = gr.Textbox(
             label="Avoid (negative prompt)",
             value="music, voices, speech",
-            info="Used by the full model on Colab. The laptop model ignores it.",
+            info="Used when Colab makes the sound. The laptop model ignores it.",
         )
         seed = gr.Number(label="Seed (leave 0 for random)", value=0, precision=0)
 
@@ -121,17 +115,18 @@ def build_sfx_tab(gr, settings: Settings, gpu: GpuInfo) -> None:
             accuracy=acc,
             seed=int(seed_value) if seed_value else None,
         )
-        gen = _get_generator(gpu)
-        vram_note = None
-        if gen.device == "cuda":
-            vram_note = busy_gpu_warning(gpu_busy_percent()) or low_vram_warning(
-                free_vram_gb(), is_sfx_loaded(gen.spec.key, "cuda")
+        warn = None
+        if dispatcher.peek().engine == "laptop" and gpu.torch_cuda:
+            local = get_local_generator(gpu)
+            warn = busy_gpu_warning(gpu_busy_percent()) or low_vram_warning(
+                free_vram_gb(), is_sfx_loaded(local.spec.key, "cuda")
             )
-            if vram_note:
-                gr.Warning(vram_note)
-        progress(0.01, desc="Loading the AI model (the very first time downloads it)…")
+            if warn:
+                gr.Warning(warn)
         try:
-            results = gen.generate(req, lambda f, m: progress(f, desc=m))
+            results, choice, note = dispatcher.generate(req, lambda f, m: progress(f, desc=m))
+        except ColabUnavailable as err:
+            raise gr.Error(str(err), duration=None) from err
         except ValueError as err:
             raise gr.Error(str(err)) from err
         except ModelAccessError as err:
@@ -139,21 +134,29 @@ def build_sfx_tab(gr, settings: Settings, gpu: GpuInfo) -> None:
         except Exception as err:
             if type(err).__name__ == "OutOfMemoryError":
                 raise gr.Error(
-                    "The GPU ran out of memory. Close GPU-heavy apps (browser, Figma) "
-                    "or shorten the sound, then try again."
+                    "The GPU ran out of memory. Close GPU-heavy apps (other AI tools, "
+                    "browser tabs with video) or shorten the sound, then try again."
                 ) from err
             log.exception("SFX generation failed")
             raise gr.Error("Something went wrong. Details are in logs/audiolab.log.") from err
 
-        usable = sum(r.verdict.ok for r in results)
-        took = results[0].meta["generate_seconds"] if results else 0
-        tries = results[0].meta["candidates"]
-        note = f"Made {tries} tries in {took:.0f} s; showing the best {len(results)}."
-        if usable == 0:
-            note += " ⚠️ None matched well. Try more detail (what, how fast, how big) or **Best**."
-        if vram_note:
-            note += "\n\n" + vram_note
-        updates = [results, note, guess_category(req.prompt)]
+        first = results[0].meta if results else {}
+        where = "on Colab" if choice.engine == "colab" else "on your laptop"
+        lines = [
+            f"Made {first.get('candidates', '?')} tries {where} in "
+            f"{first.get('generate_seconds', 0):.0f} s; showing the best {len(results)}."
+        ]
+        if first and first.get("seconds", req.seconds) < req.seconds:
+            lines.append(
+                f"ℹ️ The laptop model makes up to {first['seconds']:.0f} s, so these are "
+                f"{first['seconds']:.0f} s long. Start Colab for longer sounds."
+            )
+        if sum(r.verdict.ok for r in results) == 0:
+            lines.append(
+                "⚠️ None matched well. Try more detail (what, how fast, how big) or **Best**."
+            )
+        lines += [x for x in (note and f"ℹ️ {note}", warn) if x]
+        updates = [results, "\n\n".join(lines), guess_category(req.prompt), badge_html(choice)]
         for i in range(SLOTS):
             if i < len(results):
                 r = results[i]
@@ -162,7 +165,7 @@ def build_sfx_tab(gr, settings: Settings, gpu: GpuInfo) -> None:
                 updates += ["", None]
         return updates
 
-    outputs = [results_state, status, category]
+    outputs = [results_state, status, category, badge]
     for h, p in zip(heads, players, strict=True):
         outputs += [h, p]
     inputs = [prompt, seconds, accuracy, negative, seed]
