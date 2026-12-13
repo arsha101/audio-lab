@@ -24,6 +24,9 @@ def load_env(path: Path | None = None) -> None:
     """Load ``.env`` into ``os.environ`` (missing file or package is fine)."""
     # Windows without Developer Mode can't symlink; HF's cache still works, just warns.
     os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+    # Hugging Face's Xet transfer stalled on this connection; plain HTTP resumes reliably.
+    os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+    os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "30")
     try:
         from dotenv import load_dotenv
     except ImportError:
