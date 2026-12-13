@@ -1,0 +1,4 @@
+# Keeps the CUDA builds of PyTorch from being replaced by CPU builds from PyPI.
+torch==2.11.0
+torchaudio==2.11.0
+torchvision==0.26.0
