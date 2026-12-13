@@ -84,6 +84,8 @@ def build_app():
                     else "local folder (set `AUDIOLAB_DRIVE_PATH` in `.env` to use Drive)"
                 )
                 suggested = settings.suggested_drive or "not found (is Google Drive running?)"
+                if settings.drive_problem:
+                    gr.HTML(_soon(f"⚠️ {settings.drive_problem}"))
                 gr.Markdown(
                     f"| | |\n|---|---|\n"
                     f"| Library | `{settings.library_root}` — {drive} |\n"

@@ -22,6 +22,8 @@ def repo_root() -> Path:
 
 def load_env(path: Path | None = None) -> None:
     """Load ``.env`` into ``os.environ`` (missing file or package is fine)."""
+    # Windows without Developer Mode can't symlink; HF's cache still works, just warns.
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
     try:
         from dotenv import load_dotenv
     except ImportError:
@@ -48,6 +50,7 @@ class Settings:
     using_drive: bool
     suggested_drive: Path | None
     hf_token_set: bool
+    drive_problem: str | None = None
 
     @property
     def sfx_dir(self) -> Path:
@@ -70,8 +73,13 @@ def get_settings(
     env: Mapping[str, str] | None = None, candidates: Iterable[Path] | None = None
 ) -> Settings:
     env = os.environ if env is None else env
-    drive = env.get("AUDIOLAB_DRIVE_PATH", "").strip()
-    if drive:
+    drive = env.get("AUDIOLAB_DRIVE_PATH", "").strip().strip('"')
+    problem = None
+    if drive and "://" in drive:
+        problem = "AUDIOLAB_DRIVE_PATH holds a web link, not a folder, so it is ignored."
+    elif drive and not Path(drive).is_dir():
+        problem = f"AUDIOLAB_DRIVE_PATH folder not found ({drive}), so it is ignored."
+    if drive and problem is None:
         root, using_drive = Path(drive) / LIBRARY_FOLDER, True
     else:
         root, using_drive = repo_root() / "local_library", False
@@ -79,7 +87,8 @@ def get_settings(
         library_root=root,
         using_drive=using_drive,
         suggested_drive=suggest_drive_path(candidates),
-        hf_token_set=bool(env.get("HF_TOKEN", "").strip()),
+        hf_token_set=env.get("HF_TOKEN", "").strip().startswith("hf_"),
+        drive_problem=problem,
     )
 
 
