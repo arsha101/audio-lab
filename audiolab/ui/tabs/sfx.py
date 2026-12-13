@@ -7,8 +7,15 @@ import os
 import threading
 
 from audiolab.config import Settings, ensure_library
-from audiolab.core.gpu import GpuInfo, pick_sfx_model
-from audiolab.core.models import SFX_MODELS, ModelAccessError
+from audiolab.core.gpu import (
+    GpuInfo,
+    busy_gpu_warning,
+    free_vram_gb,
+    gpu_busy_percent,
+    low_vram_warning,
+    pick_sfx_model,
+)
+from audiolab.core.models import SFX_MODELS, ModelAccessError, is_sfx_loaded
 from audiolab.core.postfx import TARGET_SR
 from audiolab.core.sfx import SfxGenerator, SfxRequest
 from audiolab.library.store import CATEGORIES, guess_category, save_sound
@@ -115,6 +122,13 @@ def build_sfx_tab(gr, settings: Settings, gpu: GpuInfo) -> None:
             seed=int(seed_value) if seed_value else None,
         )
         gen = _get_generator(gpu)
+        vram_note = None
+        if gen.device == "cuda":
+            vram_note = busy_gpu_warning(gpu_busy_percent()) or low_vram_warning(
+                free_vram_gb(), is_sfx_loaded(gen.spec.key, "cuda")
+            )
+            if vram_note:
+                gr.Warning(vram_note)
         progress(0.01, desc="Loading the AI model (the very first time downloads it)…")
         try:
             results = gen.generate(req, lambda f, m: progress(f, desc=m))
@@ -137,6 +151,8 @@ def build_sfx_tab(gr, settings: Settings, gpu: GpuInfo) -> None:
         note = f"Made {tries} tries in {took:.0f} s; showing the best {len(results)}."
         if usable == 0:
             note += " ⚠️ None matched well. Try more detail (what, how fast, how big) or **Best**."
+        if vram_note:
+            note += "\n\n" + vram_note
         updates = [results, note, guess_category(req.prompt)]
         for i in range(SLOTS):
             if i < len(results):

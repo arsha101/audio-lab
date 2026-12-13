@@ -3,7 +3,13 @@ import pytest
 
 from audiolab.core import judge
 from audiolab.core.models import SFX_MODELS, friendly_download_error
-from audiolab.core.sfx import SfxGenerator, SfxRequest, candidate_seeds, clamp_seconds
+from audiolab.core.sfx import (
+    SfxGenerator,
+    SfxRequest,
+    candidate_seeds,
+    clamp_seconds,
+    decode_frames,
+)
 
 
 def fake_renderer(prompt, negative, seconds, seed):
@@ -79,3 +85,10 @@ def test_friendly_errors():
 
     msg = str(friendly_download_error(GatedRepoError("x"), "stabilityai/stable-audio-open-small"))
     assert "HF_TOKEN" in msg and "accept the license" in msg
+
+
+def test_decode_only_needed_frames():
+    # 2 s at 44.1 kHz with 2048x downsampling = 44 frames + 8 margin, never above available
+    assert decode_frames(2.0, 44_100, 2048, 256) == 52
+    assert decode_frames(11.0, 44_100, 2048, 256) == 245
+    assert decode_frames(30.0, 44_100, 2048, 256) == 256

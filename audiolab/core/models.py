@@ -80,6 +80,10 @@ def friendly_download_error(err: Exception, repo: str) -> ModelAccessError:
     return ModelAccessError(f"Could not load {repo}: {err}")
 
 
+def is_sfx_loaded(key: str, device: str) -> bool:
+    return f"sfx:{key}:{device}" in _cache
+
+
 def load_sfx_model(key: str, device: str):
     """Return (model, model_config), downloading the first time."""
     cache_key = f"sfx:{key}:{device}"
@@ -98,7 +102,7 @@ def load_sfx_model(key: str, device: str):
         model = model.to(device).eval().requires_grad_(False)
         if device == "cuda":
             # Half precision for the diffusion model and decoder halves their memory.
-            # The T5 text encoder stays full precision (fp16 T5 can produce NaNs).
+            # (stable-audio-tools already loads its T5 text encoder in fp16.)
             model.model.half()
             if model.pretransform is not None:
                 model.pretransform.half()

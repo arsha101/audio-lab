@@ -56,10 +56,19 @@ def clamp_seconds(seconds: float, spec: SfxModelSpec) -> float:
     return float(min(max(seconds, MIN_SECONDS), spec.max_seconds))
 
 
+DECODE_MARGIN_FRAMES = 8  # ~0.37 s of extra latent context past the cut
+
+
+def decode_frames(seconds: float, sr: int, ratio: int, available: int) -> int:
+    """Latent frames to decode for ``seconds`` of audio, plus a safety margin."""
+    return min(available, math.ceil(seconds * sr / ratio) + DECODE_MARGIN_FRAMES)
+
+
 def stable_audio_renderer(spec: SfxModelSpec, device: str) -> Renderer:
     """Renderer backed by stable-audio-tools (loads the model on first call)."""
 
     def render(prompt: str, negative: str, seconds: float, seed: int):
+        import torch
         from stable_audio_tools.inference.generation import generate_diffusion_cond
 
         from audiolab.core.models import load_sfx_model
@@ -74,7 +83,7 @@ def stable_audio_renderer(spec: SfxModelSpec, device: str) -> Renderer:
         neg = None
         if negative.strip() and spec.uses_negative_prompt:
             neg = [{"prompt": negative, "seconds_start": 0, "seconds_total": seconds}]
-        out = generate_diffusion_cond(
+        latents = generate_diffusion_cond(
             model,
             steps=spec.steps,
             cfg_scale=spec.cfg_scale,
@@ -84,9 +93,20 @@ def stable_audio_renderer(spec: SfxModelSpec, device: str) -> Renderer:
             sampler_type=spec.sampler,
             seed=seed,
             device=device,
+            return_latents=True,
             **spec.sampler_kwargs,
         )
+        # Decode only the requested seconds (+ a margin so the decoder has context at
+        # the cut). Decoding the full 12 s window used ~1 GB more GPU memory.
+        vae = model.pretransform
+        frames = decode_frames(seconds, sr, vae.downsampling_ratio, latents.shape[-1])
+        dtype = next(vae.parameters()).dtype
+        with torch.inference_mode():
+            out = vae.decode(latents[..., :frames].to(dtype))
         audio = out[0].float().cpu().numpy().T  # (samples, channels)
+        del latents, out
+        if device == "cuda":
+            torch.cuda.empty_cache()
         return np.nan_to_num(audio), sr
 
     return render
