@@ -176,7 +176,7 @@ audio-lab/
 ├── .env.example       # HF_TOKEN=, AUDIOLAB_DRIVE_PATH=
 ├── .gitignore         # .env, models/, outputs/, logs/, *.wav, engine.json, __pycache__
 ├── setup.bat  run.bat
-├── README.md  LICENSE (MIT)  CHANGELOG.md
+├── README.md  LICENSE (CC BY-ND 4.0)  CHANGELOG.md
 ```
 
 ## 8. README must include
@@ -190,7 +190,7 @@ audio-lab/
   download/gated access).
 - **Model credits and licenses** (Stable Audio Open, Demucs, UVR models) and a
   note that generated audio's usage follows each model's license.
-- Roadmap (remaining phases) and MIT license.
+- Roadmap (remaining phases) and CC BY-ND 4.0 license.
 
 ## 9. Testing
 - Unit tests for: engine selection (stale heartbeat, no GPU, timeout → local),

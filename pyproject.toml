@@ -3,7 +3,7 @@ name = "audiolab"
 version = "0.1.0"
 description = "AI sound effects, stem splitting and voice/music separation for video editors"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = { text = "CC-BY-ND-4.0" }
 
 [tool.ruff]
 line-length = 100

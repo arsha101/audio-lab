@@ -83,4 +83,10 @@ Generated audio is covered by each model's own license. Read it before commercia
 Model weights and generated audio are never committed to this repo.
 
 ## License
-Code: [MIT](LICENSE).
+© 2026 arsha101. Shared under [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/). The full text is in [LICENSE](LICENSE).
+
+- **You can** use Audio Lab for anything, including paid work.
+- **You can** share it, if you keep the copyright note, give credit and link to the license.
+- **You can't** share a changed version of it.
+
+The AI models have their own licenses, listed above.

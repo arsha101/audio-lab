@@ -54,7 +54,7 @@ All output goes to one shared library in Google Drive so both engines see it.
 - Because it's public: **never commit secrets** (`.env`, HF tokens, engine
   secrets, `engine.json`), model weights, or generated audio. Check
   `git status` before every commit.
-- Small, clear commits per feature. MIT license for the code; list each model's
+- Small, clear commits per feature. CC BY-ND 4.0 license for the code; list each model's
   own license in the README.
 - Required repo files: README.md, LICENSE, .gitignore, requirements /
   environment.yml, .env.example, CHANGELOG.md, docs/, tests/, Colab notebook,

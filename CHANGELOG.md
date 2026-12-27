@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+### Changed
+- License changed from MIT to CC BY-ND 4.0.
+
 ### Added
 - Phase 2: Colab engine (`colab/AudioLab_Engine.ipynb`) running Stable Audio Open 1.0
   on Colab's GPU behind a Gradio share link; per-session secret, `engine.json` heartbeat on
