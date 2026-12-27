@@ -4,6 +4,10 @@
 ### Changed
 - License changed from MIT to CC BY-ND 4.0.
 
+### Fixed
+- A click inside the launcher window no longer freezes Audio Lab (Windows "QuickEdit"
+  selection is switched off for that window).
+
 ### Added
 - Phase 2: Colab engine (`colab/AudioLab_Engine.ipynb`) running Stable Audio Open 1.0
   on Colab's GPU behind a Gradio share link; per-session secret, `engine.json` heartbeat on
