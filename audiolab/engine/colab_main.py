@@ -1,7 +1,8 @@
 """What the Colab notebook runs. Kept here (not in the notebook) so it is tested.
 
 Steps: check the GPU -> publish "starting" -> load and warm up the models ->
-serve the API through a Gradio share link -> heartbeat until stopped.
+serve the API through a Gradio share link -> show the connection code and
+heartbeat until stopped.
 """
 
 from __future__ import annotations
@@ -9,9 +10,11 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from audiolab.engine.link import make_code
 from audiolab.engine.status import (
     ERROR,
     NO_GPU,
+    READY,
     STARTING,
     STOPPED,
     EngineStatus,
@@ -23,9 +26,14 @@ from audiolab.engine.status import (
 
 COLAB_DRIVE_ROOT = Path("/content/drive/MyDrive")
 WORKDIR = Path("/content/audiolab_jobs")
+NO_DRIVE_DIR = Path("/content/audiolab_engine")  # status file when Drive isn't connected
+
+_code = ""  # this session's connection code, set by start()
 
 
 def engine_dir(drive_root: Path = COLAB_DRIVE_ROOT) -> Path:
+    if not drive_root.is_dir():
+        return NO_DRIVE_DIR
     return drive_root / "AudioLab" / ".engine"
 
 
@@ -54,6 +62,7 @@ def check_gpu(edir: Path) -> tuple[str, float]:
 
 def start(edir: Path, workdir: Path = WORKDIR, share: bool = True, port: int | None = None):
     """Load models, warm up, serve. Returns (url, stop_event)."""
+    global _code
     from audiolab.config import load_env
     from audiolab.core.gpu import pick_sfx_model
     from audiolab.core.sfx import SfxGenerator, SfxRequest
@@ -77,12 +86,52 @@ def start(edir: Path, workdir: Path = WORKDIR, share: bool = True, port: int | N
         raise
     print(f"✅ Models ready in {time.perf_counter() - t:.0f} s")
 
-    _app, url, stop = serve(
-        generator, edir, new_secret(), gpu_name, workdir, share=share, port=port
+    secret = new_secret()
+    _app, url, stop = serve(generator, edir, secret, gpu_name, workdir, share=share, port=port)
+    if share and not url.startswith("https://"):
+        stop.set()
+        mark_stopped(edir)
+        raise SystemExit(
+            "❌ Colab could not open a link your laptop can reach. Run this cell again."
+        )
+    _code = make_code(
+        EngineStatus(
+            status=READY, url=url, secret=secret, gpu_name=gpu_name, model=generator.spec.repo
+        )
     )
-    print("✅ Audio Lab engine is running. Keep this tab open while you edit.")
-    print("   Your laptop's Audio Lab badge turns ☁️ Colab within a minute.")
+    print("✅ Audio Lab engine is running. Your connection code is in step 7, just below.")
     return url, stop
+
+
+def code_html(code: str) -> str:
+    """The code with a Copy button (execCommand: works inside Colab's output frame)."""
+    return (
+        "<div style='border:2px solid #2563eb;border-radius:12px;padding:12px;max-width:640px;"
+        "font-family:sans-serif'><b>Your connection code</b><br>"
+        f"<textarea id='al-code' readonly rows='4' onclick='this.select()' style='width:100%;"
+        f"box-sizing:border-box;margin:8px 0;font-family:monospace'>{code}</textarea>"
+        "<button style='background:#2563eb;color:#fff;border:0;border-radius:8px;"
+        "padding:8px 18px;font-weight:600;cursor:pointer' onclick=\"document.getElementById("
+        "'al-code').select();this.textContent=document.execCommand('copy')?'Copied ✓':"
+        "'Press Ctrl+C to copy'\">Copy code</button></div>"
+    )
+
+
+def show_code(code: str) -> None:
+    try:
+        from IPython import get_ipython
+        from IPython.display import HTML, display
+
+        in_notebook = get_ipython() is not None
+    except ImportError:
+        in_notebook = False
+    if in_notebook:
+        display(HTML(code_html(code)))
+    else:
+        print(code)
+    print("👉 On your laptop: Audio Lab → Connect to Colab → paste the code → Connect.")
+    print("   Don't share the code. It works until you stop this cell.")
+    print("   Keep this tab open while you edit. This cell keeps running: that's normal.")
 
 
 def mark_stopped(edir: Path) -> None:
@@ -93,6 +142,8 @@ def mark_stopped(edir: Path) -> None:
 
 def keep_alive(edir: Path, stop, report_every: float = 600) -> None:
     """Block (so 'Run all' stays on this cell) until the Stop button is pressed."""
+    if _code:
+        show_code(_code)
     try:
         while not stop.is_set():
             stop.wait(report_every)

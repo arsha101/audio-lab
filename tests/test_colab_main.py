@@ -39,5 +39,18 @@ def test_stop_clears_secret(tmp_path):
     assert st.status == "stopped" and st.secret == ""
 
 
+def test_engine_dir_without_drive(tmp_path):
+    assert colab_main.engine_dir(tmp_path / "not-mounted") == colab_main.NO_DRIVE_DIR
+
+
+def test_last_step_shows_the_connection_code(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(colab_main, "_code", "AUDIOLAB-abc")
+    stop = threading.Event()
+    stop.set()
+    colab_main.keep_alive(tmp_path, stop, report_every=0.01)
+    assert "AUDIOLAB-abc" in capsys.readouterr().out
+    assert "AUDIOLAB-abc</textarea>" in colab_main.code_html("AUDIOLAB-abc")
+
+
 def test_engine_dir_layout(tmp_path):
     assert colab_main.engine_dir(tmp_path) == tmp_path / "AudioLab" / ".engine"
